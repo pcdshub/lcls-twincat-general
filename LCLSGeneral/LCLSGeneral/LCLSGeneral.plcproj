@@ -72,6 +72,9 @@
     <Folder Include="POUs\Tests" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Data types\EPICS\E_UPS.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
     <Compile Include="Data types\EPICS\ST_EpicsMotorMSTA.TcDUT">
       <SubType>Code</SubType>
     </Compile>
@@ -234,6 +237,9 @@
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="POUs\Hardware\FB_LED.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="POUs\Hardware\FB_PHX_UPS.TcPOU">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="POUs\Hardware\FB_ThermoCouple.TcPOU">
