@@ -6,7 +6,7 @@
 Alarm,
 Charging,
 Discharging,
-Charged
+Ready
 ) INT;
 END_TYPE
 ]]></Declaration>

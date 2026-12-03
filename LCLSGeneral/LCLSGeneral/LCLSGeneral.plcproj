@@ -23,7 +23,7 @@
 - Logger
 - FB diagnostics
 - EtherCAT diagnostic</Description>
-    <ProjectVersion>0.0.0</ProjectVersion>
+    <ProjectVersion>0.0.0.1</ProjectVersion>
     <WriteProductVersion>false</WriteProductVersion>
     <AllowChecksForLibrary>true</AllowChecksForLibrary>
     <POUsForPropertyAccessIncluded>false</POUsForPropertyAccessIncluded>
