@@ -5,47 +5,47 @@
 VAR_INPUT
 END_VAR
 VAR_OUTPUT
-	{attribute 'pytmc' := '
+    {attribute 'pytmc' := '
         pv: ALARM
         io: input
         field: ZNAM True
         field: ONAM False
     '}
-	bAlarm AT %I*: BOOL;  // Normally closed, link to EL1004 digital input
-	
-	{attribute 'pytmc' := '
+    bAlarm AT %I*: BOOL;  // Normally closed, link to EL1004 digital input
+
+    {attribute 'pytmc' := '
         pv: BATMODE
         io: input
         field: ONAM True
         field: ZNAM False
     '}
-	bBatMode AT %I*: BOOL; // Link to EL1004 digital input
-	
-	{attribute 'pytmc' := '
+    bBatMode AT %I*: BOOL; // Link to EL1004 digital input
+
+    {attribute 'pytmc' := '
         pv: READY
         io: input
         field: ONAM True
         field: ZNAM False
     '}
-	bReady AT %I*: BOOL;  // Link to EL1004 digital input
+    bReady AT %I*: BOOL;  // Link to EL1004 digital input
 END_VAR
 VAR
-		
-	{attribute 'pytmc' := '
+
+    {attribute 'pytmc' := '
         pv: DISABLE
     '}
-	xDisable_SW : BOOL;  // EPICS interface
-	
-	{attribute 'pytmc' := '
+    xDisable_SW : BOOL;  // EPICS interface
+
+    {attribute 'pytmc' := '
         pv: REMOTE
-		io: output
+        io: output
     '}
-	bRemote AT %Q*: BOOL;  // Link to EL2624 replay terminal. Switch this to ground, float when not latched.
-	
-	tonDisable : TON;
-	tDisable : TIME := T#10S;
-	
-	{attribute 'pytmc' := '
+    bRemote AT %Q*: BOOL;  // Link to EL2624 replay terminal. Switch this to ground, float when not latched.
+
+    tonDisable : TON;
+    tDisable : TIME := T#10S;
+
+    {attribute 'pytmc' := '
     pv: STATE;
     field: ZRST ALARM;
     field: ONST CHARGING;
@@ -53,43 +53,43 @@ VAR
     field: THST CHARGED;
     io: i;
     '}
-	eState : E_UPS;
-	
-	// Logger stuff
-	fbLogger : FB_LogMessage := (eSubsystem:=E_SubSystem.FIELDBUS);
-	tAction : R_TRIG;
-	ePrevState : E_UPS;
+    eState : E_UPS;
+
+    // Logger stuff
+    fbLogger : FB_LogMessage := (eSubsystem:=E_SubSystem.FIELDBUS);
+    tAction : R_TRIG;
+    ePrevState : E_UPS;
 
 END_VAR
 ]]></Declaration>
     <Implementation>
       <ST><![CDATA[// UPS State
 IF NOT bAlarm THEN
-	eState := Alarm;
+    eState := Alarm;
 ELSIF bBatMode THEN
-	eState := Discharging; 
-	tonDisable.IN := FALSE;
-	xDisable_SW := FALSE;
+    eState := Discharging;
+    tonDisable.IN := FALSE;
+    xDisable_SW := FALSE;
 ELSIF bReady THEN
-	eState := Ready;
+    eState := Ready;
 ELSIF NOT bReady THEN
-	eState := Charging;
+    eState := Charging;
 END_IF
 
-// Disable the UPS 
+// Disable the UPS
 IF xDisable_SW AND NOT bBatMode THEN  // Only allow disable command if not currently on battery power
-	tonDisable.IN:=TRUE;
+    tonDisable.IN:=TRUE;
 ELSIF NOT xDisable_SW THEN
-	tonDisable.IN:=FALSE;
+    tonDisable.IN:=FALSE;
 END_IF
 
 tonDisable(PT:=tDisable);
 
 // Command the UPS to disable battery output
 IF tonDisable.Q THEN
-	bRemote := TRUE;
+    bRemote := TRUE;
 ELSE
-	bRemote := FALSE;
+    bRemote := FALSE;
 END_IF
 
 // Log state
@@ -103,29 +103,19 @@ IF tAction.Q THEN fbLogger(sMsg:='UPS has been commanded to disable its battery 
 
 //STATE Logger
 IF ePrevState <> eState THEN
-	  CASE eState OF
-		Alarm:
-			fbLogger(sMsg:='UPS has an alarm and may not be sutible to operate.', eSevr:=TcEventSeverity.Critical);
-		Discharging:
-			fbLogger(sMsg:='PLC is on UPS power. System imminent to lose power if mains is not restored.', eSevr:=TcEventSeverity.Critical);
-		Charging:
-			fbLogger(sMsg:='UPS is charging.', eSevr:=TcEventSeverity.Info);
-		Ready:
-			fbLogger(sMsg:='UPS is ready to provide power.', eSevr:=TcEventSeverity.Info);
-	  END_CASE
-	  ePrevState := eState;
+      CASE eState OF
+        Alarm:
+            fbLogger(sMsg:='UPS has an alarm and may not be sutible to operate.', eSevr:=TcEventSeverity.Critical);
+        Discharging:
+            fbLogger(sMsg:='PLC is on UPS power. System imminent to lose power if mains is not restored.', eSevr:=TcEventSeverity.Critical);
+        Charging:
+            fbLogger(sMsg:='UPS is charging.', eSevr:=TcEventSeverity.Info);
+        Ready:
+            fbLogger(sMsg:='UPS is ready to provide power.', eSevr:=TcEventSeverity.Info);
+      END_CASE
+      ePrevState := eState;
   END_IF]]></ST>
       </Implementation>
     </Action>
-    <LineIds Name="FB_PHX_UPS">
-      <LineId Id="1" Count="2" />
-      <LineId Id="6" Count="3" />
-      <LineId Id="34" Count="0" />
-      <LineId Id="33" Count="0" />
-      <LineId Id="10" Count="21" />
-    </LineIds>
-    <LineIds Name="FB_PHX_UPS.ACT_Logger">
-      <LineId Id="1" Count="17" />
-    </LineIds>
   </POU>
 </TcPlcObject>
