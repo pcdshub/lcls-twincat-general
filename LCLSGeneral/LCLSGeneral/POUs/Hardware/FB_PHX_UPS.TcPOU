@@ -1,0 +1,121 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="FB_PHX_UPS" Id="{c9935f76-09e6-45f2-877f-0d1f0d4c27ab}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_PHX_UPS
+VAR_INPUT
+END_VAR
+VAR_OUTPUT
+    {attribute 'pytmc' := '
+        pv: ALARM
+        io: input
+        field: ZNAM True
+        field: ONAM False
+    '}
+    bAlarm AT %I*: BOOL;  // Normally closed, link to EL1004 digital input
+
+    {attribute 'pytmc' := '
+        pv: BATMODE
+        io: input
+        field: ONAM True
+        field: ZNAM False
+    '}
+    bBatMode AT %I*: BOOL; // Link to EL1004 digital input
+
+    {attribute 'pytmc' := '
+        pv: READY
+        io: input
+        field: ONAM True
+        field: ZNAM False
+    '}
+    bReady AT %I*: BOOL;  // Link to EL1004 digital input
+END_VAR
+VAR
+
+    {attribute 'pytmc' := '
+        pv: DISABLE
+    '}
+    xDisable_SW : BOOL;  // EPICS interface
+
+    {attribute 'pytmc' := '
+        pv: REMOTE
+        io: output
+    '}
+    bRemote AT %Q*: BOOL;  // Link to EL2624 replay terminal. Switch this to ground, float when not latched.
+
+    tonDisable : TON;
+    tDisable : TIME := T#10S;
+
+    {attribute 'pytmc' := '
+    pv: STATE;
+    field: ZRST ALARM;
+    field: ONST CHARGING;
+    field: TWST DISCHARGING;
+    field: THST CHARGED;
+    io: i;
+    '}
+    eState : E_UPS;
+
+    // Logger stuff
+    fbLogger : FB_LogMessage := (eSubsystem:=E_SubSystem.FIELDBUS);
+    tAction : R_TRIG;
+    ePrevState : E_UPS;
+
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[// UPS State
+IF NOT bAlarm THEN
+    eState := Alarm;
+ELSIF bBatMode THEN
+    eState := Discharging;
+    tonDisable.IN := FALSE;
+    xDisable_SW := FALSE;
+ELSIF bReady THEN
+    eState := Ready;
+ELSIF NOT bReady THEN
+    eState := Charging;
+END_IF
+
+// Disable the UPS
+IF xDisable_SW AND NOT bBatMode THEN  // Only allow disable command if not currently on battery power
+    tonDisable.IN:=TRUE;
+ELSIF NOT xDisable_SW THEN
+    tonDisable.IN:=FALSE;
+END_IF
+
+tonDisable(PT:=tDisable);
+
+// Command the UPS to disable battery output
+IF tonDisable.Q THEN
+    bRemote := TRUE;
+ELSE
+    bRemote := FALSE;
+END_IF
+
+// Log state
+ACT_Logger();]]></ST>
+    </Implementation>
+    <Action Name="ACT_Logger" Id="{03f2ad1e-07d7-4525-91b5-d8523dcffe38}">
+      <Implementation>
+        <ST><![CDATA[// Log Action
+tAction(CLK:= bRemote);
+IF tAction.Q THEN fbLogger(sMsg:='UPS has been commanded to disable its battery power.', eSevr:=TcEventSeverity.Warning); END_IF
+
+//STATE Logger
+IF ePrevState <> eState THEN
+      CASE eState OF
+        Alarm:
+            fbLogger(sMsg:='UPS has an alarm and may not be sutible to operate.', eSevr:=TcEventSeverity.Critical);
+        Discharging:
+            fbLogger(sMsg:='PLC is on UPS power. System imminent to lose power if mains is not restored.', eSevr:=TcEventSeverity.Critical);
+        Charging:
+            fbLogger(sMsg:='UPS is charging.', eSevr:=TcEventSeverity.Info);
+        Ready:
+            fbLogger(sMsg:='UPS is ready to provide power.', eSevr:=TcEventSeverity.Info);
+      END_CASE
+      ePrevState := eState;
+  END_IF]]></ST>
+      </Implementation>
+    </Action>
+  </POU>
+</TcPlcObject>
